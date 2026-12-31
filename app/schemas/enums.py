@@ -27,3 +27,19 @@ class SpecimenState(str, Enum):
     RECEIVED = "RECEIVED"
     PROCESSING = "PROCESSING"
     COMPLETED = "COMPLETED"
+
+
+class FacilityType(str, Enum):
+    """Operational category for a facility within an organisation."""
+
+    COLLECTION = "COLLECTION"
+    LAB = "LAB"
+    BOTH = "BOTH"
+
+
+class RoleName(str, Enum):
+    """Operational roles defined in the SpecimenChain access model."""
+
+    COLLECTOR = "COLLECTOR"
+    CUSTODIAN = "CUSTODIAN"
+    LABORATORY_OPERATOR = "LABORATORY_OPERATOR"

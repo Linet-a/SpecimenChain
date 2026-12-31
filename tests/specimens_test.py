@@ -1,38 +1,15 @@
-import os
 from datetime import datetime
-from pathlib import Path
 from uuid import UUID, uuid4
 
 import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import text
-
-from app.db.base import Base
-from app.main import create_app
 
 
-@pytest.fixture
-def test_db_url(tmp_path: Path) -> str:
-    env_url = os.getenv("SPECIMEN_CHAIN_TEST_DATABASE_URL")
-    if env_url:
-        return env_url
-    return f"sqlite:///{tmp_path / 'test_specimens.db'}"
-
-
-@pytest.fixture
-def client(test_db_url: str):
-    app = create_app(database_url=test_db_url)
-    Base.metadata.create_all(bind=app.state.db_engine)
-    with app.state.db_engine.begin() as conn:
-        conn.execute(text("DELETE FROM specimens"))
-    with TestClient(app) as test_client:
-        yield test_client
-
-
-def test_register_specimen_returns_created_with_server_fields(client: TestClient):
+def test_register_specimen_returns_created_with_server_fields(seeded_collector):
+    client, headers = seeded_collector
     response = client.post(
         "/api/v1/specimens",
         json={"type": "blood", "collection_facility": "  COL-03  "},
+        headers=headers,
     )
 
     assert response.status_code == 201
@@ -49,14 +26,17 @@ def test_register_specimen_returns_created_with_server_fields(client: TestClient
     assert created_at.tzinfo is not None
 
 
-def test_register_specimen_generates_distinct_ids(client: TestClient):
+def test_register_specimen_generates_distinct_ids(seeded_collector):
+    client, headers = seeded_collector
     first = client.post(
         "/api/v1/specimens",
         json={"type": "blood", "collection_facility": "COL-01"},
+        headers=headers,
     )
     second = client.post(
         "/api/v1/specimens",
         json={"type": "urine", "collection_facility": "COL-02"},
+        headers=headers,
     )
 
     assert first.status_code == 201
@@ -64,35 +44,41 @@ def test_register_specimen_generates_distinct_ids(client: TestClient):
     assert first.json()["id"] != second.json()["id"]
 
 
-def test_get_specimen_returns_registered_specimen(client: TestClient):
+def test_get_specimen_returns_registered_specimen(seeded_collector):
+    client, headers = seeded_collector
     created = client.post(
         "/api/v1/specimens",
         json={"type": "saliva", "collection_facility": "COL-07"},
+        headers=headers,
     ).json()
 
-    response = client.get(f"/api/v1/specimens/{created['id']}")
+    response = client.get(f"/api/v1/specimens/{created['id']}", headers=headers)
 
     assert response.status_code == 200
     assert response.json() == created
 
 
-def test_get_unknown_specimen_returns_404(client: TestClient):
-    response = client.get(f"/api/v1/specimens/{uuid4()}")
+def test_get_unknown_specimen_returns_404(seeded_collector):
+    client, headers = seeded_collector
+    response = client.get(f"/api/v1/specimens/{uuid4()}", headers=headers)
 
     assert response.status_code == 404
     assert "not found" in response.json()["detail"].lower()
 
 
-def test_get_specimen_with_invalid_uuid_returns_422(client: TestClient):
-    response = client.get("/api/v1/specimens/not-a-uuid")
+def test_get_specimen_with_invalid_uuid_returns_422(seeded_collector):
+    client, headers = seeded_collector
+    response = client.get("/api/v1/specimens/not-a-uuid", headers=headers)
 
     assert response.status_code == 422
 
 
-def test_register_specimen_rejects_invalid_type(client: TestClient):
+def test_register_specimen_rejects_invalid_type(seeded_collector):
+    client, headers = seeded_collector
     response = client.post(
         "/api/v1/specimens",
         json={"type": "unknown_type", "collection_facility": "COL-03"},
+        headers=headers,
     )
 
     assert response.status_code == 422
@@ -107,8 +93,9 @@ def test_register_specimen_rejects_invalid_type(client: TestClient):
         {"type": "blood", "collection_facility": "X" * 51},
     ],
 )
-def test_register_specimen_rejects_invalid_payloads(client: TestClient, body: dict):
-    response = client.post("/api/v1/specimens", json=body)
+def test_register_specimen_rejects_invalid_payloads(seeded_collector, body: dict):
+    client, headers = seeded_collector
+    response = client.post("/api/v1/specimens", json=body, headers=headers)
 
     assert response.status_code == 422
 
@@ -125,23 +112,27 @@ def test_register_specimen_rejects_invalid_payloads(client: TestClient, body: di
     ],
 )
 def test_register_specimen_rejects_protected_and_extra_fields(
-    client: TestClient, protected_field: str, value: object
+    seeded_collector, protected_field: str, value: object
 ):
+    client, headers = seeded_collector
     payload = {
         "type": "blood",
         "collection_facility": "COL-03",
         protected_field: value,
     }
-    response = client.post("/api/v1/specimens", json=payload)
+    response = client.post("/api/v1/specimens", json=payload, headers=headers)
 
     assert response.status_code == 422
 
 
-def test_openapi_schema_includes_specimen_endpoints(client: TestClient):
+def test_openapi_schema_includes_specimen_and_auth_endpoints(seeded_collector):
+    client, _ = seeded_collector
     response = client.get("/api/v1/openapi.json")
 
     assert response.status_code == 200
     paths = response.json()["paths"]
+    assert "/api/v1/auth/login" in paths
+    assert "/api/v1/auth/me" in paths
     assert "/api/v1/specimens" in paths
     assert "post" in paths["/api/v1/specimens"]
     assert "/api/v1/specimens/{specimen_id}" in paths

@@ -2,7 +2,8 @@ from datetime import datetime, timezone
 from typing import Optional
 from uuid import UUID
 
-from sqlalchemy.orm import Session
+from sqlalchemy import select
+from sqlalchemy.orm import Session, joinedload
 
 from app.db.models.specimen import SpecimenModel
 from app.schemas.enums import SpecimenState, SpecimenType
@@ -20,8 +21,8 @@ def _to_response(model: SpecimenModel) -> SpecimenResponse:
     return SpecimenResponse(
         id=model.id,
         type=SpecimenType(model.type),
-        collection_facility=model.collection_facility,
-        current_facility=model.current_facility,
+        collection_facility=model.collection_facility_rel.code,
+        current_facility=model.current_facility_rel.code,
         state=SpecimenState(model.state),
         version=model.version,
         created_at=_ensure_utc(model.created_at),
@@ -29,30 +30,67 @@ def _to_response(model: SpecimenModel) -> SpecimenResponse:
 
 
 class SQLAlchemySpecimenRepository:
-    """Database-backed repository for specimen persistence."""
+    """Tenant-scoped database repository for specimen persistence."""
 
     def __init__(self, session: Session) -> None:
         self._session = session
 
-    def save(self, specimen: SpecimenResponse) -> SpecimenResponse:
-        """Insert a specimen row and flush within the active transaction."""
+    def save(
+        self,
+        *,
+        specimen_id: UUID,
+        organisation_id: UUID,
+        specimen_type: SpecimenType,
+        collection_facility_id: UUID,
+        current_facility_id: UUID,
+        state: SpecimenState,
+        version: int,
+        created_at: datetime,
+    ) -> SpecimenResponse:
+        """Insert a tenant-scoped specimen row and flush in the active transaction."""
         model = SpecimenModel(
-            id=specimen.id,
-            type=specimen.type.value,
-            collection_facility=specimen.collection_facility,
-            current_facility=specimen.current_facility,
-            state=specimen.state.value,
-            version=specimen.version,
-            created_at=specimen.created_at,
-            updated_at=specimen.created_at,
+            id=specimen_id,
+            organisation_id=organisation_id,
+            type=specimen_type.value,
+            collection_facility_id=collection_facility_id,
+            current_facility_id=current_facility_id,
+            state=state.value,
+            version=version,
+            created_at=created_at,
+            updated_at=created_at,
         )
         self._session.add(model)
         self._session.flush()
-        return _to_response(model)
+        loaded = self._session.scalar(
+            select(SpecimenModel)
+            .options(
+                joinedload(SpecimenModel.collection_facility_rel),
+                joinedload(SpecimenModel.current_facility_rel),
+            )
+            .where(
+                SpecimenModel.id == specimen_id,
+                SpecimenModel.organisation_id == organisation_id,
+            )
+        )
+        assert loaded is not None
+        return _to_response(loaded)
 
-    def get_by_id(self, specimen_id: UUID) -> Optional[SpecimenResponse]:
-        """Return the specimen matching ``specimen_id``, or ``None``."""
-        model = self._session.get(SpecimenModel, specimen_id)
+    def get_by_id(
+        self, specimen_id: UUID, organisation_id: UUID
+    ) -> Optional[SpecimenResponse]:
+        """Return the specimen matching ``specimen_id`` inside ``organisation_id``."""
+        stmt = (
+            select(SpecimenModel)
+            .options(
+                joinedload(SpecimenModel.collection_facility_rel),
+                joinedload(SpecimenModel.current_facility_rel),
+            )
+            .where(
+                SpecimenModel.id == specimen_id,
+                SpecimenModel.organisation_id == organisation_id,
+            )
+        )
+        model = self._session.scalar(stmt)
         if model is None:
             return None
         return _to_response(model)

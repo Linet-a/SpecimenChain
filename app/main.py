@@ -8,14 +8,28 @@ from app.core.config import get_settings
 from app.db.session import build_engine, build_session_factory
 
 
-def create_app(database_url: Optional[str] = None) -> FastAPI:
+def create_app(
+    database_url: Optional[str] = None,
+    jwt_secret_key: Optional[str] = None,
+) -> FastAPI:
     """
     Construct and configure the SpecimenChain application.
     """
 
-    settings = get_settings()
+    base_settings = get_settings()
+    settings_updates = {}
+    if database_url is not None:
+        settings_updates["database_url"] = database_url
+    if jwt_secret_key is not None:
+        settings_updates["jwt_secret_key"] = jwt_secret_key
+    settings = (
+        base_settings.model_copy(update=settings_updates)
+        if settings_updates
+        else base_settings
+    )
+
     engine = build_engine(
-        database_url or settings.database_url,
+        settings.database_url,
         echo=settings.database_echo,
     )
 
