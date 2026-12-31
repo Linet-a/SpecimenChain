@@ -1,15 +1,32 @@
+import os
 from datetime import datetime
+from pathlib import Path
 from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 
+from app.db.base import Base
 from app.main import create_app
 
 
 @pytest.fixture
-def client() -> TestClient:
-    return TestClient(create_app())
+def test_db_url(tmp_path: Path) -> str:
+    env_url = os.getenv("SPECIMEN_CHAIN_TEST_DATABASE_URL")
+    if env_url:
+        return env_url
+    return f"sqlite:///{tmp_path / 'test_specimens.db'}"
+
+
+@pytest.fixture
+def client(test_db_url: str):
+    app = create_app(database_url=test_db_url)
+    Base.metadata.create_all(bind=app.state.db_engine)
+    with app.state.db_engine.begin() as conn:
+        conn.execute(text("DELETE FROM specimens"))
+    with TestClient(app) as test_client:
+        yield test_client
 
 
 def test_register_specimen_returns_created_with_server_fields(client: TestClient):

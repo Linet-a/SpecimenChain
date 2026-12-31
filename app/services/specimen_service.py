@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
 
-from app.repositories.specimen_repository import InMemorySpecimenRepository
+from app.repositories.specimen_repository import SQLAlchemySpecimenRepository
 from app.schemas.enums import SpecimenState
 from app.schemas.specimen import SpecimenCreate, SpecimenResponse
 
@@ -19,7 +19,7 @@ class SpecimenService:
     Application service encapsulating Stage 1 specimen business rules.
     """
 
-    def __init__(self, repository: InMemorySpecimenRepository) -> None:
+    def __init__(self, repository: SQLAlchemySpecimenRepository) -> None:
         self._repository = repository
 
     def register_specimen(self, payload: SpecimenCreate) -> SpecimenResponse:

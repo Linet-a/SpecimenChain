@@ -26,6 +26,9 @@ class Settings(BaseSettings):
 
     api_v1_prefix: str = "/api/v1"
 
+    database_url: str = "postgresql+psycopg://localhost:5432/specimenchain"
+    database_echo: bool = False
+
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:

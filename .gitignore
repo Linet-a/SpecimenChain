@@ -25,3 +25,7 @@ htmlcov/
 # OS / editor artifacts
 .DS_Store
 Thumbs.db
+
+# Local development databases
+*.db
+*.sqlite3

@@ -1,6 +1,10 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
+
+from app.db.session import get_db_session
+from app.repositories.specimen_repository import SQLAlchemySpecimenRepository
 
 from app.schemas.specimen import SpecimenCreate, SpecimenResponse
 from app.services.specimen_service import (
@@ -15,9 +19,11 @@ router = APIRouter(
 )
 
 
-def get_specimen_service(request: Request) -> SpecimenService:
-    """Provide a SpecimenService backed by the application repository."""
-    return SpecimenService(request.app.state.specimen_repository)
+def get_specimen_service(
+    session: Session = Depends(get_db_session),
+) -> SpecimenService:
+    """Provide a SpecimenService backed by a request-scoped DB session."""
+    return SpecimenService(SQLAlchemySpecimenRepository(session))
 
 
 @router.post(
