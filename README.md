@@ -66,8 +66,8 @@ app/repositories/    Persistence layer (in-memory in Stage 1; SQLAlchemy in Stag
 | Stage | Description | Status |
 | --- | --- | --- |
 | **1** | API Foundations (specimen registration, retrieval, validation, OpenAPI) | `COMPLETED` *(with provisional `SpecimenType` enum)* |
-| **2** | Database Engineering (ERD, SQLAlchemy, Alembic, SQLite → PostgreSQL) | `NOT STARTED` |
-| **3** | Authentication, Authorisation & Tenancy (JWT, RBAC, facility scoping) | `NOT STARTED` |
+| **2** | Database Engineering (ERD, SQLAlchemy, Alembic, SQLite → PostgreSQL) | `COMPLETED` |
+| **3** | Authentication, Authorisation & Tenancy (JWT, RBAC, facility scoping) | `COMPLETED` |
 | **4** | Specimen Transfers & Custody (state machine, atomic custody updates) | `NOT STARTED` |
 | **5** | Concurrency Control & Idempotency (`ETag`, `If-Match`, 409/412/428) | `NOT STARTED` |
 | **6** | Laboratory Processing & Immutable Audit History (cursor pagination) | `NOT STARTED` |
